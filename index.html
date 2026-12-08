@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Inari Save Editor</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #1a1d24; --border: #2c313c; --text: #e6e8ec; --muted: #9aa3b2;
+    --accent: #6c9eff; --accent2: #5ad4a8; --danger: #ff6b7a; --input: #12151b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, "Noto Sans CJK", sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+  header { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+  header .tag { font-size: 0.75rem; color: var(--muted); background: var(--panel); border: 1px solid var(--border); padding: 0.15rem 0.5rem; border-radius: 999px; }
+  .lang { margin-left: auto; display: flex; align-items: center; gap: .5rem; }
+  .lang select { width: auto; }
+  main { max-width: 960px; margin: 0 auto; padding: 1.25rem 1.5rem 3rem; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+  .card h2 { margin: 0 0 0.75rem; font-size: 0.95rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .row { display: grid; grid-template-columns: 200px 1fr; gap: 0.5rem 1rem; align-items: center; margin-bottom: 0.5rem; }
+  @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
+  label { color: var(--muted); font-size: 0.9rem; }
+  input[type="text"], input[type="number"], select { width: 100%; background: var(--input); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 0.45rem 0.65rem; font-size: 0.95rem; }
+  input:focus, select:focus { outline: 1px solid var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+  button, .btn { appearance: none; border: 1px solid var(--border); background: #232833; color: var(--text); border-radius: 8px; padding: 0.5rem 0.9rem; font-size: 0.9rem; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: transparent; color: #0b1220; font-weight: 600; }
+  button.good { background: var(--accent2); border-color: transparent; color: #062218; font-weight: 600; }
+  .drop { border: 1.5px dashed var(--border); border-radius: 12px; padding: 1.5rem; text-align: center; color: var(--muted); background: #14171d; }
+  .drop.drag { border-color: var(--accent); color: var(--accent); }
+  .status { font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem; white-space: pre-wrap; }
+  .status.ok { color: var(--accent2); }
+  .status.err { color: var(--danger); }
+  .skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.4rem; }
+  .skill { display: flex; align-items: center; gap: 0.4rem; background: var(--input); border: 1px solid var(--border); border-radius: 8px; padding: 0.35rem 0.55rem; font-size: 0.9rem; }
+  .skill input { width: auto; }
+  .hint { font-size: 0.8rem; color: var(--muted); margin-top: 0.35rem; }
+  .path { display: flex; gap: .5rem; align-items: center; margin-top: .75rem; flex-wrap: wrap; }
+  .path code { flex: 1; min-width: 0; overflow-wrap: anywhere; background: var(--input); border: 1px solid var(--border); border-radius: 8px; padding: .45rem .65rem; font-size: .85rem; }
+  details { margin-top: 0.5rem; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+  textarea { width: 100%; min-height: 180px; background: var(--input); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 0.6rem; font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; }
+  .zonerow { display: grid; grid-template-columns: 1.6fr 1.1fr 1fr; gap: .4rem; margin-bottom: .4rem; }
+  .zonerow input { font-size: .8rem; }
+  @media (max-width: 700px) { .zonerow { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Inari Save Editor</h1>
+  <span class="tag">EasySave3 AES · Offline</span>
+  <span class="tag" id="fileTag"></span>
+  <div class="lang">
+    <label for="langSel" data-i18n="language">Language</label>
+    <select id="langSel"></select>
+  </div>
+</header>
+<main>
+  <div class="card">
+    <h2 data-i18n="step1">1. Load save</h2>
+    <div class="drop" id="drop">
+      <span data-i18n-html="dropText"></span>
+      <label class="btn" style="display:inline-block;margin-left:0.35rem">
+        <span data-i18n="chooseFile">Choose file</span>
+        <input type="file" id="fileInput" hidden />
+      </label>
+    </div>
+    <div class="status" id="loadStatus"></div>
+
+    <div class="path">
+      <span class="hint" style="margin:0" data-i18n="saveFolder">Save folder</span>
+      <code id="savePath">%USERPROFILE%\AppData\LocalLow\Inari\Inari\Saves\v2</code>
+      <button type="button" id="btnCopyPath" data-i18n="copy">Copy</button>
+    </div>
+    <p class="hint" data-i18n-html="folderHint"></p>
+  </div>
+
+  <div class="card" id="editor" style="display:none">
+    <h2 data-i18n="step2">2. Common fields</h2>
+    <div class="row"><label>Money</label><input type="number" id="Money" /></div>
+    <div class="row"><label>PlayTime</label><input type="number" step="any" id="PlayTime" /></div>
+    <div class="row"><label>ClockBaseSeconds (IGT)</label><input type="number" step="any" id="ClockBaseSeconds" /></div>
+    <div class="row"><label>ClockCommittedSeconds</label><input type="number" step="any" id="ClockCommittedSeconds" /></div>
+    <div class="row"><label>PlayerDeadCount</label><input type="number" id="PlayerDeadCount" /></div>
+    <div class="row"><label>difficulty</label>
+      <select id="difficulty">
+        <option value="0">0 · Easy</option>
+        <option value="1">1 · Normal</option>
+        <option value="2">2 · Hard</option>
+      </select>
+    </div>
+    <div class="row"><label>AreaId</label><input type="text" id="AreaId" /></div>
+    <div class="row"><label>SaveTriggerName</label><input type="text" id="SaveTriggerName" /></div>
+    <div class="row"><label>DataFileTime</label><input type="text" id="DataFileTime" /></div>
+
+    <div class="actions">
+      <button type="button" class="good" id="btnZeroClock" data-i18n="zeroClock">Reset IGT to 0</button>
+      <button type="button" id="btnMoney999">Money = 99999</button>
+      <button type="button" id="btnUnlockSkills" data-i18n="unlockSkills">Unlock all skills</button>
+    </div>
+    <p class="hint" data-i18n="zeroHint"></p>
+  </div>
+
+  <div class="card" id="skillsCard" style="display:none">
+    <h2>PlayerSkills</h2>
+    <div class="skills" id="skills"></div>
+  </div>
+
+  <div class="card" id="zonesCard" style="display:none">
+    <h2 data-i18n="zonesTitle">Unlock areas (Select Area)</h2>
+    <p class="hint" style="margin-top:0" data-i18n-html="zonesIntro"></p>
+    <div id="zones"></div>
+    <div class="actions">
+      <button type="button" class="good" id="btnUnlockZones" data-i18n="unlockZones">Unlock all areas (edit save)</button>
+      <button type="button" id="btnZipSnapshots" data-i18n="zipSnaps">Download area snapshots (zip)</button>
+    </div>
+    <div class="status" id="zoneStatus"></div>
+    <p class="hint" data-i18n-html="zonesHint"></p>
+  </div>
+
+  <div class="card" id="rawCard" style="display:none">
+    <h2 data-i18n="step3">3. Advanced / raw JSON</h2>
+    <details>
+      <summary data-i18n="rawSummary">Show decrypted text (editable)</summary>
+      <textarea id="rawJson" spellcheck="false"></textarea>
+      <p class="hint" data-i18n-html="rawHint"></p>
+      <div class="actions"><button type="button" id="btnApplyRaw" data-i18n="applyRaw">Apply raw JSON</button></div>
+    </details>
+  </div>
+
+  <div class="card" id="saveCard" style="display:none">
+    <h2 data-i18n="step4">4. Download</h2>
+    <div class="actions">
+      <button type="button" class="primary" id="btnDownload"></button>
+      <button type="button" id="btnDownloadJson" data-i18n="dlJson">Download .json (plain text)</button>
+    </div>
+    <div class="status" id="saveStatus"></div>
+    <p class="hint" data-i18n-html="dlHint"></p>
+  </div>
+</main>
+
+<script>
+/* ---------------- i18n ---------------- */
+const LANGS = {
+  en: "English", "zh-Hant": "繁體中文", "zh-Hans": "简体中文", ja: "日本語", ko: "한국어",
+  es: "Español", "pt-BR": "Português (Brasil)", ru: "Русский", de: "Deutsch", fr: "Français", pl: "Polski",
+};
+
+const I18N = {
+  en: {
+    language: "Language", notLoaded: "Not loaded", step1: "1. Load save", chooseFile: "Choose file",
+    dropText: "Drag <code>GameSaveData0</code> here, or",
+    saveFolder: "Save folder", copy: "Copy", copied: "Copied!",
+    folderHint: "Press <code>Win+R</code>, paste the path and press Enter to open it. Each slot has <code>GameSaveDataX</code> plus <code>GameSaveDataX_Zone_LevelProfile_…</code> files. Back up before overwriting.",
+    decrypting: "Decrypting…", decryptOk: "Decrypted. You can start editing.", failed: "Failed: ",
+    notInari: "Decrypted, but this doesn't look like an Inari save (OutGameData not found)", tooSmall: "File is too small",
+    plainBytes: "bytes plain",
+    step2: "2. Common fields", zeroClock: "Reset IGT to 0", unlockSkills: "Unlock all skills",
+    zeroHint: "Resetting IGT sets ClockBaseSeconds / ClockCommittedSeconds / PlayTime to 0 and clears ReportStamps when you download.",
+    zonesTitle: "Unlock areas (Select Area)",
+    zonesIntro: "An area is selectable when it is cleared (listed in <code>EnteredZones</code> and not the last one, unless <code>LeftLastZone</code> is true) <strong>and</strong> a <code>GameSaveDataX_Zone_&lt;zone&gt;</code> snapshot file exists. The buttons below edit the save and bundle the snapshot files into a zip.",
+    zonePh1: "Zone (LevelProfile)", zonePh2: "Start scene", zonePh3: "AreaId (display)",
+    unlockZones: "Unlock all areas (edit save)", zipSnaps: "Download area snapshots (zip)",
+    zonesHint: "Zone data comes from a cleared save (Dev_01–Dev_05). Zones with an empty scene are skipped. Put the zip's files into the save folder, next to your save file.",
+    noZones: "No zone has a scene name filled in.",
+    zonesDone: "{n} zones written to EnteredZones, LeftLastZone = true. Now download the save and the snapshot zip.",
+    snapsDone: "Generated {n} snapshot files.",
+    step3: "3. Advanced / raw JSON", rawSummary: "Show decrypted text (editable)",
+    rawHint: "After editing, press “Apply raw JSON” and then download. Keep the ES3 structure, especially the <code>__type</code> wrappers.",
+    applyRaw: "Apply raw JSON", appliedRaw: "Applied raw JSON to the form.",
+    step4: "4. Download", dlSave: "Download {name}", dlJson: "Download .json (plain text)",
+    savedOk: "Encrypted save downloaded. Close the game, overwrite the file, then restart.", encFail: "Encryption failed: ",
+    dlHint: "Overwrite the file in the save folder above. Back up first and <strong>fully close the game</strong> before restarting, so cached data is not written back.",
+  },
+  "zh-Hant": {
+    language: "語言", notLoaded: "尚未載入", step1: "1. 載入存檔", chooseFile: "選擇檔案",
+    dropText: "拖曳 <code>GameSaveData0</code> 到這裡，或",
+    saveFolder: "存檔資料夾", copy: "複製", copied: "已複製！",
+    folderHint: "按 <code>Win+R</code>，貼上路徑後按 Enter 即可開啟。每個欄位有 <code>GameSaveDataX</code> 與 <code>GameSaveDataX_Zone_LevelProfile_…</code> 檔案。覆蓋前請先備份。",
+    decrypting: "解密中…", decryptOk: "解密成功，可以開始修改。", failed: "失敗：",
+    notInari: "解密成功但內容不像 Inari 存檔（找不到 OutGameData）", tooSmall: "檔案太小",
+    plainBytes: "bytes 明文",
+    step2: "2. 常用欄位", zeroClock: "IGT 歸零", unlockSkills: "解鎖全部技能",
+    zeroHint: "IGT 歸零會把 ClockBaseSeconds / ClockCommittedSeconds / PlayTime 設為 0，並在下載時清掉 ReportStamps。",
+    zonesTitle: "解鎖區域（Select Area）",
+    zonesIntro: "區域要同時滿足兩點才可選：已通關（在 <code>EnteredZones</code> 內且不是最後一個，或 <code>LeftLastZone</code> 為 true）<strong>且</strong>存在 <code>GameSaveDataX_Zone_&lt;區域名&gt;</code> 快照檔。下方按鈕會修改存檔，並把快照檔打包成 zip。",
+    zonePh1: "區域名（LevelProfile）", zonePh2: "起始場景", zonePh3: "AreaId（顯示用）",
+    unlockZones: "解鎖全部區域（修改存檔）", zipSnaps: "下載區域快照 zip",
+    zonesHint: "區域資料來自通關存檔（Dev_01–Dev_05）。場景留空的區域會被略過。請把 zip 內的檔案放進存檔資料夾，與你的存檔同一處。",
+    noZones: "沒有任何區域填了場景名稱。",
+    zonesDone: "已把 {n} 個區域寫入 EnteredZones，LeftLastZone = true。請接著下載存檔與快照 zip。",
+    snapsDone: "已產生 {n} 個快照檔。",
+    step3: "3. 進階 / 原始 JSON", rawSummary: "顯示解密後全文（可手動修改）",
+    rawHint: "修改後按「套用原始 JSON」再下載。請保持 ES3 結構，尤其是 <code>__type</code> 包裝。",
+    applyRaw: "套用原始 JSON", appliedRaw: "已從原始 JSON 套用到表單。",
+    step4: "4. 下載", dlSave: "下載 {name}", dlJson: "下載 .json（明文）",
+    savedOk: "已下載加密存檔。請關閉遊戲後覆蓋，再重新啟動。", encFail: "加密失敗：",
+    dlHint: "覆蓋到上方的存檔資料夾。請先備份，並<strong>完全關閉遊戲再重新開啟</strong>，避免記憶體快取蓋回。",
+  },
+  "zh-Hans": {
+    language: "语言", notLoaded: "尚未载入", step1: "1. 载入存档", chooseFile: "选择文件",
+    dropText: "将 <code>GameSaveData0</code> 拖到这里，或",
+    saveFolder: "存档文件夹", copy: "复制", copied: "已复制！",
+    folderHint: "按 <code>Win+R</code>，粘贴路径后回车即可打开。每个存档位有 <code>GameSaveDataX</code> 以及 <code>GameSaveDataX_Zone_LevelProfile_…</code> 文件。覆盖前请先备份。",
+    decrypting: "解密中…", decryptOk: "解密成功，可以开始修改。", failed: "失败：",
+    notInari: "解密成功，但内容不像 Inari 存档（找不到 OutGameData）", tooSmall: "文件太小",
+    plainBytes: "bytes 明文",
+    step2: "2. 常用字段", zeroClock: "IGT 清零", unlockSkills: "解锁全部技能",
+    zeroHint: "IGT 清零会把 ClockBaseSeconds / ClockCommittedSeconds / PlayTime 设为 0，并在下载时清除 ReportStamps。",
+    zonesTitle: "解锁区域（Select Area）",
+    zonesIntro: "区域需同时满足两点才可选：已通关（在 <code>EnteredZones</code> 内且不是最后一个，或 <code>LeftLastZone</code> 为 true）<strong>并且</strong>存在 <code>GameSaveDataX_Zone_&lt;区域名&gt;</code> 快照文件。下方按钮会修改存档，并把快照文件打包成 zip。",
+    zonePh1: "区域名（LevelProfile）", zonePh2: "起始场景", zonePh3: "AreaId（显示用）",
+    unlockZones: "解锁全部区域（修改存档）", zipSnaps: "下载区域快照 zip",
+    zonesHint: "区域数据来自通关存档（Dev_01–Dev_05）。场景留空的区域会被跳过。请把 zip 内的文件放进存档文件夹，与你的存档在同一处。",
+    noZones: "没有任何区域填写了场景名称。",
+    zonesDone: "已将 {n} 个区域写入 EnteredZones，LeftLastZone = true。请接着下载存档和快照 zip。",
+    snapsDone: "已生成 {n} 个快照文件。",
+    step3: "3. 高级 / 原始 JSON", rawSummary: "显示解密后的全文（可手动修改）",
+    rawHint: "修改后点击“应用原始 JSON”再下载。请保持 ES3 结构，尤其是 <code>__type</code> 包装。",
+    applyRaw: "应用原始 JSON", appliedRaw: "已从原始 JSON 应用到表单。",
+    step4: "4. 下载", dlSave: "下载 {name}", dlJson: "下载 .json（明文）",
+    savedOk: "已下载加密存档。请关闭游戏后覆盖，再重新启动。", encFail: "加密失败：",
+    dlHint: "覆盖到上方的存档文件夹。请先备份，并<strong>完全关闭游戏后再重新打开</strong>，避免内存缓存覆盖回去。",
+  },
+  ja: {
+    language: "言語", notLoaded: "未読み込み", step1: "1. セーブを読み込む", chooseFile: "ファイルを選択",
+    dropText: "<code>GameSaveData0</code> をここにドラッグ、または",
+    saveFolder: "セーブフォルダ", copy: "コピー", copied: "コピーしました！",
+    folderHint: "<code>Win+R</code> を押してパスを貼り付け、Enter で開きます。各スロットに <code>GameSaveDataX</code> と <code>GameSaveDataX_Zone_LevelProfile_…</code> があります。上書き前にバックアップしてください。",
+    decrypting: "復号中…", decryptOk: "復号に成功しました。編集できます。", failed: "失敗: ",
+    notInari: "復号できましたが Inari のセーブではないようです（OutGameData が見つかりません）", tooSmall: "ファイルが小さすぎます",
+    plainBytes: "bytes（平文）",
+    step2: "2. よく使う項目", zeroClock: "IGT を 0 にする", unlockSkills: "全スキルを解放",
+    zeroHint: "IGT リセットは ClockBaseSeconds / ClockCommittedSeconds / PlayTime を 0 にし、ダウンロード時に ReportStamps を消去します。",
+    zonesTitle: "エリア解放（Select Area）",
+    zonesIntro: "エリアを選べる条件は、クリア済み（<code>EnteredZones</code> にあり、最後のエリアでない、または <code>LeftLastZone</code> が true）<strong>かつ</strong> <code>GameSaveDataX_Zone_&lt;ゾーン名&gt;</code> のスナップショットファイルが存在することです。下のボタンでセーブを編集し、スナップショットを zip にまとめます。",
+    zonePh1: "ゾーン名（LevelProfile）", zonePh2: "開始シーン", zonePh3: "AreaId（表示用）",
+    unlockZones: "全エリアを解放（セーブを編集）", zipSnaps: "エリアのスナップショット zip をダウンロード",
+    zonesHint: "ゾーン情報はクリア済みセーブ（Dev_01–Dev_05）から取得しています。シーンが空のゾーンはスキップされます。zip 内のファイルはセーブフォルダ（セーブファイルと同じ場所）に置いてください。",
+    noZones: "シーン名が入力されたゾーンがありません。",
+    zonesDone: "{n} 個のゾーンを EnteredZones に書き込み、LeftLastZone = true にしました。続けてセーブとスナップショット zip をダウンロードしてください。",
+    snapsDone: "{n} 個のスナップショットを生成しました。",
+    step3: "3. 詳細 / 生の JSON", rawSummary: "復号したテキストを表示（編集可）",
+    rawHint: "編集後は「生の JSON を適用」を押してからダウンロードしてください。ES3 の構造、特に <code>__type</code> ラッパーを維持してください。",
+    applyRaw: "生の JSON を適用", appliedRaw: "生の JSON をフォームに適用しました。",
+    step4: "4. ダウンロード", dlSave: "{name} をダウンロード", dlJson: ".json をダウンロード（平文）",
+    savedOk: "暗号化したセーブをダウンロードしました。ゲームを終了して上書きし、再起動してください。", encFail: "暗号化に失敗: ",
+    dlHint: "上のセーブフォルダのファイルを上書きします。事前にバックアップし、キャッシュが書き戻されないよう<strong>ゲームを完全に終了してから</strong>再起動してください。",
+  },
+  ko: {
+    language: "언어", notLoaded: "불러오지 않음", step1: "1. 세이브 불러오기", chooseFile: "파일 선택",
+    dropText: "<code>GameSaveData0</code> 을(를) 여기로 끌어다 놓거나",
+    saveFolder: "세이브 폴더", copy: "복사", copied: "복사됨!",
+    folderHint: "<code>Win+R</code> 을 누르고 경로를 붙여넣은 뒤 Enter 를 누르면 열립니다. 슬롯마다 <code>GameSaveDataX</code> 와 <code>GameSaveDataX_Zone_LevelProfile_…</code> 파일이 있습니다. 덮어쓰기 전에 백업하세요.",
+    decrypting: "복호화 중…", decryptOk: "복호화 성공. 수정할 수 있습니다.", failed: "실패: ",
+    notInari: "복호화는 되었지만 Inari 세이브가 아닌 것 같습니다 (OutGameData 없음)", tooSmall: "파일이 너무 작습니다",
+    plainBytes: "bytes (평문)",
+    step2: "2. 자주 쓰는 항목", zeroClock: "IGT 0으로 초기화", unlockSkills: "모든 스킬 해금",
+    zeroHint: "IGT 초기화는 ClockBaseSeconds / ClockCommittedSeconds / PlayTime 을 0으로 만들고, 다운로드할 때 ReportStamps 를 비웁니다.",
+    zonesTitle: "지역 해금 (Select Area)",
+    zonesIntro: "지역은 클리어됨(<code>EnteredZones</code> 에 있고 마지막이 아니거나 <code>LeftLastZone</code> 이 true)<strong>이고</strong> <code>GameSaveDataX_Zone_&lt;지역명&gt;</code> 스냅샷 파일이 있어야 선택할 수 있습니다. 아래 버튼은 세이브를 수정하고 스냅샷 파일을 zip 으로 묶어 줍니다.",
+    zonePh1: "지역명 (LevelProfile)", zonePh2: "시작 씬", zonePh3: "AreaId (표시용)",
+    unlockZones: "모든 지역 해금 (세이브 수정)", zipSnaps: "지역 스냅샷 zip 다운로드",
+    zonesHint: "지역 데이터는 클리어한 세이브(Dev_01–Dev_05)에서 가져왔습니다. 씬이 비어 있는 지역은 건너뜁니다. zip 안의 파일은 세이브 파일과 같은 세이브 폴더에 넣으세요.",
+    noZones: "씬 이름이 입력된 지역이 없습니다.",
+    zonesDone: "{n}개 지역을 EnteredZones 에 기록하고 LeftLastZone = true 로 설정했습니다. 이어서 세이브와 스냅샷 zip 을 다운로드하세요.",
+    snapsDone: "스냅샷 파일 {n}개를 만들었습니다.",
+    step3: "3. 고급 / 원본 JSON", rawSummary: "복호화된 전체 텍스트 보기 (수정 가능)",
+    rawHint: "수정 후 “원본 JSON 적용”을 누르고 다운로드하세요. ES3 구조, 특히 <code>__type</code> 래퍼를 유지해야 합니다.",
+    applyRaw: "원본 JSON 적용", appliedRaw: "원본 JSON 을 폼에 적용했습니다.",
+    step4: "4. 다운로드", dlSave: "{name} 다운로드", dlJson: ".json 다운로드 (평문)",
+    savedOk: "암호화된 세이브를 다운로드했습니다. 게임을 닫고 덮어쓴 뒤 다시 실행하세요.", encFail: "암호화 실패: ",
+    dlHint: "위의 세이브 폴더에 있는 파일을 덮어씁니다. 먼저 백업하고, 캐시 데이터가 다시 기록되지 않도록 <strong>게임을 완전히 종료한 뒤</strong> 다시 실행하세요.",
+  },
+  es: {
+    language: "Idioma", notLoaded: "Sin cargar", step1: "1. Cargar partida", chooseFile: "Elegir archivo",
+    dropText: "Arrastra <code>GameSaveData0</code> aquí, o",
+    saveFolder: "Carpeta de guardado", copy: "Copiar", copied: "¡Copiado!",
+    folderHint: "Pulsa <code>Win+R</code>, pega la ruta y pulsa Intro para abrirla. Cada ranura tiene <code>GameSaveDataX</code> y archivos <code>GameSaveDataX_Zone_LevelProfile_…</code>. Haz una copia de seguridad antes de sobrescribir.",
+    decrypting: "Descifrando…", decryptOk: "Descifrado. Ya puedes editar.", failed: "Error: ",
+    notInari: "Se descifró, pero no parece una partida de Inari (no se encontró OutGameData)", tooSmall: "El archivo es demasiado pequeño",
+    plainBytes: "bytes en claro",
+    step2: "2. Campos habituales", zeroClock: "Poner IGT a 0", unlockSkills: "Desbloquear todas las habilidades",
+    zeroHint: "Poner IGT a 0 fija ClockBaseSeconds / ClockCommittedSeconds / PlayTime en 0 y borra ReportStamps al descargar.",
+    zonesTitle: "Desbloquear áreas (Select Area)",
+    zonesIntro: "Un área se puede elegir cuando está completada (en <code>EnteredZones</code> y no es la última, salvo que <code>LeftLastZone</code> sea true) <strong>y</strong> existe el archivo de instantánea <code>GameSaveDataX_Zone_&lt;zona&gt;</code>. Los botones editan la partida y empaquetan las instantáneas en un zip.",
+    zonePh1: "Zona (LevelProfile)", zonePh2: "Escena inicial", zonePh3: "AreaId (visible)",
+    unlockZones: "Desbloquear todas las áreas (editar partida)", zipSnaps: "Descargar instantáneas de áreas (zip)",
+    zonesHint: "Los datos de zona proceden de una partida completada (Dev_01–Dev_05). Las zonas sin escena se omiten. Copia los archivos del zip a la carpeta de guardado, junto a tu partida.",
+    noZones: "Ninguna zona tiene nombre de escena.",
+    zonesDone: "{n} zonas escritas en EnteredZones, LeftLastZone = true. Ahora descarga la partida y el zip de instantáneas.",
+    snapsDone: "Se generaron {n} instantáneas.",
+    step3: "3. Avanzado / JSON sin procesar", rawSummary: "Mostrar texto descifrado (editable)",
+    rawHint: "Tras editar, pulsa «Aplicar JSON» y descarga. Mantén la estructura ES3, sobre todo los envoltorios <code>__type</code>.",
+    applyRaw: "Aplicar JSON", appliedRaw: "JSON aplicado al formulario.",
+    step4: "4. Descargar", dlSave: "Descargar {name}", dlJson: "Descargar .json (texto plano)",
+    savedOk: "Partida cifrada descargada. Cierra el juego, sobrescribe el archivo y reinícialo.", encFail: "Error al cifrar: ",
+    dlHint: "Sobrescribe el archivo en la carpeta de guardado de arriba. Haz una copia antes y <strong>cierra el juego por completo</strong> antes de volver a abrirlo para que no restaure datos en caché.",
+  },
+  "pt-BR": {
+    language: "Idioma", notLoaded: "Não carregado", step1: "1. Carregar save", chooseFile: "Escolher arquivo",
+    dropText: "Arraste <code>GameSaveData0</code> para cá, ou",
+    saveFolder: "Pasta de saves", copy: "Copiar", copied: "Copiado!",
+    folderHint: "Pressione <code>Win+R</code>, cole o caminho e tecle Enter para abrir. Cada slot tem <code>GameSaveDataX</code> e arquivos <code>GameSaveDataX_Zone_LevelProfile_…</code>. Faça backup antes de sobrescrever.",
+    decrypting: "Descriptografando…", decryptOk: "Descriptografado. Você já pode editar.", failed: "Falha: ",
+    notInari: "Descriptografado, mas não parece um save de Inari (OutGameData não encontrado)", tooSmall: "Arquivo pequeno demais",
+    plainBytes: "bytes em texto",
+    step2: "2. Campos comuns", zeroClock: "Zerar IGT", unlockSkills: "Desbloquear todas as habilidades",
+    zeroHint: "Zerar o IGT define ClockBaseSeconds / ClockCommittedSeconds / PlayTime como 0 e limpa ReportStamps ao baixar.",
+    zonesTitle: "Desbloquear áreas (Select Area)",
+    zonesIntro: "Uma área pode ser escolhida quando está concluída (em <code>EnteredZones</code> e não é a última, a menos que <code>LeftLastZone</code> seja true) <strong>e</strong> existe o arquivo de snapshot <code>GameSaveDataX_Zone_&lt;zona&gt;</code>. Os botões editam o save e reúnem os snapshots em um zip.",
+    zonePh1: "Zona (LevelProfile)", zonePh2: "Cena inicial", zonePh3: "AreaId (exibição)",
+    unlockZones: "Desbloquear todas as áreas (editar save)", zipSnaps: "Baixar snapshots das áreas (zip)",
+    zonesHint: "Os dados das zonas vêm de um save concluído (Dev_01–Dev_05). Zonas sem cena são ignoradas. Coloque os arquivos do zip na pasta de saves, junto do seu save.",
+    noZones: "Nenhuma zona tem nome de cena preenchido.",
+    zonesDone: "{n} zonas gravadas em EnteredZones, LeftLastZone = true. Agora baixe o save e o zip de snapshots.",
+    snapsDone: "{n} snapshots gerados.",
+    step3: "3. Avançado / JSON bruto", rawSummary: "Mostrar texto descriptografado (editável)",
+    rawHint: "Depois de editar, clique em “Aplicar JSON bruto” e baixe. Mantenha a estrutura ES3, principalmente os envoltórios <code>__type</code>.",
+    applyRaw: "Aplicar JSON bruto", appliedRaw: "JSON bruto aplicado ao formulário.",
+    step4: "4. Baixar", dlSave: "Baixar {name}", dlJson: "Baixar .json (texto simples)",
+    savedOk: "Save criptografado baixado. Feche o jogo, sobrescreva o arquivo e reinicie.", encFail: "Falha ao criptografar: ",
+    dlHint: "Sobrescreva o arquivo na pasta de saves acima. Faça backup antes e <strong>feche o jogo por completo</strong> antes de reabrir, para que o cache não seja gravado de volta.",
+  },
+  ru: {
+    language: "Язык", notLoaded: "Не загружено", step1: "1. Загрузка сохранения", chooseFile: "Выбрать файл",
+    dropText: "Перетащите сюда <code>GameSaveData0</code> или",
+    saveFolder: "Папка сохранений", copy: "Копировать", copied: "Скопировано!",
+    folderHint: "Нажмите <code>Win+R</code>, вставьте путь и нажмите Enter. Для каждого слота есть <code>GameSaveDataX</code> и файлы <code>GameSaveDataX_Zone_LevelProfile_…</code>. Перед заменой сделайте резервную копию.",
+    decrypting: "Расшифровка…", decryptOk: "Расшифровано. Можно редактировать.", failed: "Ошибка: ",
+    notInari: "Расшифровано, но это не похоже на сохранение Inari (нет OutGameData)", tooSmall: "Файл слишком мал",
+    plainBytes: "байт открытого текста",
+    step2: "2. Основные поля", zeroClock: "Обнулить IGT", unlockSkills: "Открыть все навыки",
+    zeroHint: "Обнуление IGT ставит ClockBaseSeconds / ClockCommittedSeconds / PlayTime в 0 и очищает ReportStamps при скачивании.",
+    zonesTitle: "Открытие областей (Select Area)",
+    zonesIntro: "Область доступна для выбора, если она пройдена (есть в <code>EnteredZones</code> и не последняя, либо <code>LeftLastZone</code> = true) <strong>и</strong> существует файл снимка <code>GameSaveDataX_Zone_&lt;зона&gt;</code>. Кнопки ниже правят сохранение и собирают снимки в zip.",
+    zonePh1: "Зона (LevelProfile)", zonePh2: "Начальная сцена", zonePh3: "AreaId (для показа)",
+    unlockZones: "Открыть все области (изменить сохранение)", zipSnaps: "Скачать снимки областей (zip)",
+    zonesHint: "Данные зон взяты из пройденного сохранения (Dev_01–Dev_05). Зоны без сцены пропускаются. Положите файлы из zip в папку сохранений рядом с вашим сохранением.",
+    noZones: "Ни у одной зоны не указана сцена.",
+    zonesDone: "Записано зон в EnteredZones: {n}, LeftLastZone = true. Теперь скачайте сохранение и zip со снимками.",
+    snapsDone: "Создано снимков: {n}.",
+    step3: "3. Дополнительно / исходный JSON", rawSummary: "Показать расшифрованный текст (можно править)",
+    rawHint: "После правки нажмите «Применить JSON» и скачайте. Сохраняйте структуру ES3, особенно обёртки <code>__type</code>.",
+    applyRaw: "Применить JSON", appliedRaw: "JSON применён к форме.",
+    step4: "4. Скачать", dlSave: "Скачать {name}", dlJson: "Скачать .json (открытый текст)",
+    savedOk: "Зашифрованное сохранение скачано. Закройте игру, замените файл и запустите снова.", encFail: "Ошибка шифрования: ",
+    dlHint: "Замените файл в папке сохранений выше. Сделайте копию и <strong>полностью закройте игру</strong> перед запуском, чтобы кэш не перезаписал изменения.",
+  },
+  de: {
+    language: "Sprache", notLoaded: "Nicht geladen", step1: "1. Spielstand laden", chooseFile: "Datei wählen",
+    dropText: "<code>GameSaveData0</code> hierher ziehen oder",
+    saveFolder: "Speicherordner", copy: "Kopieren", copied: "Kopiert!",
+    folderHint: "<code>Win+R</code> drücken, Pfad einfügen und Enter drücken. Jeder Slot hat <code>GameSaveDataX</code> und <code>GameSaveDataX_Zone_LevelProfile_…</code>-Dateien. Vor dem Überschreiben ein Backup anlegen.",
+    decrypting: "Entschlüsselung…", decryptOk: "Entschlüsselt. Du kannst jetzt bearbeiten.", failed: "Fehler: ",
+    notInari: "Entschlüsselt, sieht aber nicht nach einem Inari-Spielstand aus (OutGameData fehlt)", tooSmall: "Datei zu klein",
+    plainBytes: "Bytes Klartext",
+    step2: "2. Häufige Felder", zeroClock: "IGT auf 0 setzen", unlockSkills: "Alle Fähigkeiten freischalten",
+    zeroHint: "IGT zurücksetzen setzt ClockBaseSeconds / ClockCommittedSeconds / PlayTime auf 0 und leert ReportStamps beim Download.",
+    zonesTitle: "Gebiete freischalten (Select Area)",
+    zonesIntro: "Ein Gebiet ist wählbar, wenn es abgeschlossen ist (in <code>EnteredZones</code> und nicht das letzte, außer <code>LeftLastZone</code> ist true) <strong>und</strong> eine Snapshot-Datei <code>GameSaveDataX_Zone_&lt;Zone&gt;</code> existiert. Die Buttons ändern den Spielstand und packen die Snapshots in eine ZIP.",
+    zonePh1: "Zone (LevelProfile)", zonePh2: "Startszene", zonePh3: "AreaId (Anzeige)",
+    unlockZones: "Alle Gebiete freischalten (Spielstand ändern)", zipSnaps: "Gebiets-Snapshots herunterladen (zip)",
+    zonesHint: "Die Zonendaten stammen aus einem abgeschlossenen Spielstand (Dev_01–Dev_05). Zonen ohne Szene werden übersprungen. Lege die Dateien aus der ZIP in den Speicherordner neben deinen Spielstand.",
+    noZones: "Keine Zone hat einen Szenennamen.",
+    zonesDone: "{n} Zonen in EnteredZones geschrieben, LeftLastZone = true. Lade jetzt Spielstand und Snapshot-ZIP herunter.",
+    snapsDone: "{n} Snapshots erzeugt.",
+    step3: "3. Erweitert / Roh-JSON", rawSummary: "Entschlüsselten Text anzeigen (bearbeitbar)",
+    rawHint: "Nach dem Bearbeiten „Roh-JSON anwenden“ klicken und herunterladen. ES3-Struktur beibehalten, besonders die <code>__type</code>-Hüllen.",
+    applyRaw: "Roh-JSON anwenden", appliedRaw: "Roh-JSON auf das Formular angewendet.",
+    step4: "4. Download", dlSave: "{name} herunterladen", dlJson: ".json herunterladen (Klartext)",
+    savedOk: "Verschlüsselter Spielstand heruntergeladen. Spiel schließen, Datei überschreiben, neu starten.", encFail: "Verschlüsselung fehlgeschlagen: ",
+    dlHint: "Überschreibe die Datei im Speicherordner oben. Erst ein Backup anlegen und das Spiel <strong>vollständig schließen</strong>, bevor du es neu startest, damit gecachte Daten nicht zurückgeschrieben werden.",
+  },
+  fr: {
+    language: "Langue", notLoaded: "Non chargé", step1: "1. Charger la sauvegarde", chooseFile: "Choisir un fichier",
+    dropText: "Glissez <code>GameSaveData0</code> ici, ou",
+    saveFolder: "Dossier de sauvegarde", copy: "Copier", copied: "Copié !",
+    folderHint: "Appuyez sur <code>Win+R</code>, collez le chemin puis Entrée pour l’ouvrir. Chaque emplacement a <code>GameSaveDataX</code> et des fichiers <code>GameSaveDataX_Zone_LevelProfile_…</code>. Faites une sauvegarde avant d’écraser.",
+    decrypting: "Déchiffrement…", decryptOk: "Déchiffré. Vous pouvez modifier.", failed: "Échec : ",
+    notInari: "Déchiffré, mais cela ne ressemble pas à une sauvegarde Inari (OutGameData introuvable)", tooSmall: "Fichier trop petit",
+    plainBytes: "octets en clair",
+    step2: "2. Champs courants", zeroClock: "Remettre l’IGT à 0", unlockSkills: "Débloquer toutes les compétences",
+    zeroHint: "Remettre l’IGT à 0 met ClockBaseSeconds / ClockCommittedSeconds / PlayTime à 0 et vide ReportStamps au téléchargement.",
+    zonesTitle: "Débloquer les zones (Select Area)",
+    zonesIntro: "Une zone est sélectionnable quand elle est terminée (dans <code>EnteredZones</code> et pas la dernière, sauf si <code>LeftLastZone</code> est true) <strong>et</strong> qu’un fichier d’instantané <code>GameSaveDataX_Zone_&lt;zone&gt;</code> existe. Les boutons modifient la sauvegarde et regroupent les instantanés dans un zip.",
+    zonePh1: "Zone (LevelProfile)", zonePh2: "Scène de départ", zonePh3: "AreaId (affichage)",
+    unlockZones: "Débloquer toutes les zones (modifier la sauvegarde)", zipSnaps: "Télécharger les instantanés (zip)",
+    zonesHint: "Les données de zone viennent d’une sauvegarde terminée (Dev_01–Dev_05). Les zones sans scène sont ignorées. Placez les fichiers du zip dans le dossier de sauvegarde, à côté de votre sauvegarde.",
+    noZones: "Aucune zone n’a de nom de scène.",
+    zonesDone: "{n} zones écrites dans EnteredZones, LeftLastZone = true. Téléchargez maintenant la sauvegarde et le zip d’instantanés.",
+    snapsDone: "{n} instantanés générés.",
+    step3: "3. Avancé / JSON brut", rawSummary: "Afficher le texte déchiffré (modifiable)",
+    rawHint: "Après modification, cliquez sur « Appliquer le JSON » puis téléchargez. Conservez la structure ES3, surtout les enveloppes <code>__type</code>.",
+    applyRaw: "Appliquer le JSON", appliedRaw: "JSON appliqué au formulaire.",
+    step4: "4. Télécharger", dlSave: "Télécharger {name}", dlJson: "Télécharger .json (texte clair)",
+    savedOk: "Sauvegarde chiffrée téléchargée. Fermez le jeu, écrasez le fichier puis relancez.", encFail: "Échec du chiffrement : ",
+    dlHint: "Écrasez le fichier dans le dossier de sauvegarde ci-dessus. Faites une copie et <strong>fermez complètement le jeu</strong> avant de le relancer pour éviter que le cache ne réécrive les données.",
+  },
+  pl: {
+    language: "Język", notLoaded: "Nie wczytano", step1: "1. Wczytaj zapis", chooseFile: "Wybierz plik",
+    dropText: "Przeciągnij tutaj <code>GameSaveData0</code> lub",
+    saveFolder: "Folder zapisów", copy: "Kopiuj", copied: "Skopiowano!",
+    folderHint: "Naciśnij <code>Win+R</code>, wklej ścieżkę i naciśnij Enter, aby ją otworzyć. Każdy slot ma <code>GameSaveDataX</code> oraz pliki <code>GameSaveDataX_Zone_LevelProfile_…</code>. Przed nadpisaniem zrób kopię zapasową.",
+    decrypting: "Odszyfrowywanie…", decryptOk: "Odszyfrowano. Możesz edytować.", failed: "Błąd: ",
+    notInari: "Odszyfrowano, ale to nie wygląda na zapis Inari (brak OutGameData)", tooSmall: "Plik jest za mały",
+    plainBytes: "bajtów jawnego tekstu",
+    step2: "2. Najczęstsze pola", zeroClock: "Zeruj IGT", unlockSkills: "Odblokuj wszystkie umiejętności",
+    zeroHint: "Zerowanie IGT ustawia ClockBaseSeconds / ClockCommittedSeconds / PlayTime na 0 i czyści ReportStamps podczas pobierania.",
+    zonesTitle: "Odblokuj obszary (Select Area)",
+    zonesIntro: "Obszar można wybrać, gdy jest ukończony (jest w <code>EnteredZones</code> i nie jest ostatni, chyba że <code>LeftLastZone</code> = true) <strong>oraz</strong> istnieje plik migawki <code>GameSaveDataX_Zone_&lt;strefa&gt;</code>. Przyciski poniżej edytują zapis i pakują migawki do pliku zip.",
+    zonePh1: "Strefa (LevelProfile)", zonePh2: "Scena początkowa", zonePh3: "AreaId (wyświetlane)",
+    unlockZones: "Odblokuj wszystkie obszary (edytuj zapis)", zipSnaps: "Pobierz migawki obszarów (zip)",
+    zonesHint: "Dane stref pochodzą z ukończonego zapisu (Dev_01–Dev_05). Strefy bez sceny są pomijane. Wrzuć pliki z zip do folderu zapisów, obok swojego zapisu.",
+    noZones: "Żadna strefa nie ma nazwy sceny.",
+    zonesDone: "Zapisano {n} stref w EnteredZones, LeftLastZone = true. Teraz pobierz zapis i zip z migawkami.",
+    snapsDone: "Wygenerowano migawek: {n}.",
+    step3: "3. Zaawansowane / surowy JSON", rawSummary: "Pokaż odszyfrowany tekst (edytowalny)",
+    rawHint: "Po edycji kliknij „Zastosuj JSON” i pobierz. Zachowaj strukturę ES3, zwłaszcza opakowania <code>__type</code>.",
+    applyRaw: "Zastosuj JSON", appliedRaw: "Zastosowano JSON w formularzu.",
+    step4: "4. Pobierz", dlSave: "Pobierz {name}", dlJson: "Pobierz .json (jawny tekst)",
+    savedOk: "Pobrano zaszyfrowany zapis. Zamknij grę, nadpisz plik i uruchom ponownie.", encFail: "Szyfrowanie nie powiodło się: ",
+    dlHint: "Nadpisz plik w folderze zapisów powyżej. Zrób kopię i <strong>całkowicie zamknij grę</strong> przed ponownym uruchomieniem, aby pamięć podręczna nie nadpisała zmian.",
+  },
+};
+
+let lang = "en";
+function t(key, params) {
+  let s = (I18N[lang] && I18N[lang][key]) ?? I18N.en[key] ?? key;
+  if (params) for (const k in params) s = s.replaceAll("{" + k + "}", params[k]);
+  return s;
+}
+const statusFns = new Map();   // element id -> () => string
+function setStatus(el, fn, cls) {
+  if (typeof fn === "string") { const m = fn; fn = () => m; }
+  statusFns.set(el.id, fn);
+  el.textContent = fn() || "";
+  el.className = "status" + (cls ? " " + cls : "");
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach((e) => { e.textContent = t(e.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-html]").forEach((e) => { e.innerHTML = t(e.dataset.i18nHtml); });
+  statusFns.forEach((fn, id) => { const el = document.getElementById(id); if (el) el.textContent = fn() || ""; });
+  renderFileTag();
+  document.getElementById("btnDownload").textContent = t("dlSave", { name: downloadName() });
+  document.querySelectorAll(".zonerow").forEach((row) => {
+    const ph = [t("zonePh1"), t("zonePh2"), t("zonePh3")];
+    row.querySelectorAll("input").forEach((inp, i) => { inp.placeholder = ph[i]; });
+  });
+}
+function setLang(l) {
+  if (!I18N[l]) l = "en";
+  lang = l;
+  try { localStorage.setItem("inari-editor-lang", l); } catch (e) {}
+  document.getElementById("langSel").value = l;
+  applyLang();
+}
+
+/* ---------------- data ---------------- */
+const PASSWORD = "9hH4uVSCRnF0yOaIY0bkaVVOB7OwZJWP";
+const PBKDF2_ITERATIONS = 100;
+
+const SKILL_ENUM = ["Default","NormalShuriken","Laido","ProjectileShuriken","ShurikenBlow","test3","test4","ExplosiveShuriken","GuidedShuriken","ShardShuriken","ChainShuriken","TransferShuriken"];
+const ZONE_PREFIX = "LevelProfile_CustomGraphViewData_Kanae_Dev_";
+const ZONES = [
+  { name: ZONE_PREFIX + "01", scene: "Scene_Kanae_Lv001_Dev", before: "Scene_HighRealm_Opening", area: "castle_gate_of_kaen_castle" },
+  { name: ZONE_PREFIX + "02", scene: "Scene_Kanae_Lv006_Dev", before: "Scene_KanaeRoom", area: "east_factory_3_refinery" },
+  { name: ZONE_PREFIX + "03", scene: "Scene_Kanae_Lv012_Dev", before: "Scene_Kanae_Lv011_Dev", area: "research_lab" },
+  { name: ZONE_PREFIX + "04", scene: "Scene_Kanae_Lv015_Dev", before: "Scene_Kanae_Lv014_Dev", area: "palace_of_princess_kanae" },
+  { name: ZONE_PREFIX + "05", scene: "Scene_Kanae_LvBoss_Dev", before: "Scene_Kanae_Lv018_Dev", area: "audience_chamber" },
+];
+// Zone-start snapshot template (taken from GameSaveData0_Zone_..._Dev_01)
+const SNAPSHOT_TEMPLATE = "{\n\t\"OutGameData\" : {\n\t\t\"__type\" : \"OutGameData,Inari.Runtime\",\n\t\t\"value\" : {\n\t\t\"PlayerSkills\" : {1:true,2:true,3:true,4:true,5:true,6:true,7:true,8:true,9:true,10:true,11:true\n\t\t},\n\t\t\"EquippedSkills\" : [\n\t\t\t0\n\t\t],\n\t\t\"SaveDataIndex\" : 0,\n\t\t\"PlayerDeadCount\" : 0,\n\t\t\"Money\" : 0,\n\t\t\"PlayTime\" : 0,\n\t\t\"ClockBaseSeconds\" : 61200,\n\t\t\"ClockCommittedSeconds\" : 112.80171394906938,\n\t\t\"ClockTouchedSaves\" : [\n\t\t\t\"Scene_Kanae_Lv020_Dev:-220302:-16887\",\"Scene_Kanae_Lv021_Dev:-198005:-15089\",\"Scene_Kanae_Lv022_Dev:-180002:-9506\",\"Scene_Kanae_Lv025_Dev:-83103:13316\"\n\t\t],\n\t\t\"ClockAppliedResets\" : [\n\t\t\t\"zone:LevelProfile_CustomGraphViewData_Kanae_Tutorial_01\"\n\t\t],\n\t\t\"ReportStamps\" : {0:61215.415504713543,1:61312.801713949069\n\t\t},\n\t\t\"ReportForces\" : {1:23\n\t\t},\n\t\t\"PlayerDirectionX\" : 1,\n\t\t\"SaveTriggerName\" : \"FirstGameStart\",\n\t\t\"AreaId\" : \"castle_gate_of_kaen_castle\",\n\t\t\"CurrentSceneName\" : \"Scene_Kanae_Lv001_Dev\",\n\t\t\"BeforeSceneName\" : \"Scene_HighRealm_Opening\",\n\t\t\"StageName\" : \"\",\n\t\t\"DataFileTime\" : \"2026-12-08\",\n\t\t\"StageSpawnPoint\" : {\n\t\t\t\"x\" : 0,\n\t\t\t\"y\" : 0,\n\t\t\t\"z\" : 0\n\t\t},\n\t\t\"SpawnPoint\" : {\n\t\t\t\"x\" : 0,\n\t\t\t\"y\" : 0,\n\t\t\t\"z\" : 0\n\t\t},\n\t\t\"BeforeSpawnPoint\" : {\n\t\t\t\"x\" : 0,\n\t\t\t\"y\" : 0,\n\t\t\t\"z\" : 0\n\t\t},\n\t\t\"EnteredZones\" : [\n\t\t\t\"LevelProfile_CustomGraphViewData_Kanae_Dev_01\"\n\t\t],\n\t\t\"LeftLastZone\" : false,\n\t\t\"UnlockedHubIDs\" : [\n\t\t\t\n\t\t],\n\t\t\"UnlockedShopItemIds\" : [\n\t\t\t\n\t\t],\n\t\t\"PlacedBlocks\" : [\n\t\t\t\n\t\t],\n\t\t\"CollectedItemIds\" : [\n\t\t\t\n\t\t],\n\t\t\"ViewedItemIds\" : [\n\t\t\t\n\t\t],\n\t\t\"ShownPopUpIds\" : [\n\t\t\t\n\t\t],\n\t\t\"SeenTutorialStepIds\" : [\n\t\t\t\n\t\t],\n\t\t\"CollectedHiddenIds\" : [\n\t\t\t\n\t\t],\n\t\t\"SavedBgmGuid\" : \"\",\n\t\t\"SavedBgmParameters\" : {\n\t\t},\n\t\t\"SavedAmbientParameters\" : {\n\t\t},\n\t\t\"SceneGradeThemeIds\" : {\n\t\t},\n\t\t\"difficulty\" : 1,\n\t\t\"PendingSkillUnlocks\" : [\n\t\t\t\n\t\t]\n\t}\n\t},\n\t\"InGameData\" : {\n\t\t\"__type\" : \"System.Collections.Generic.Dictionary`2[[System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089],[System.Object, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]],mscorlib\",\n\t\t\"value\" : {\"ccafca5e-997e-44a0-babf-a24b4afcb384_IsPlayed\":{\n\t\t\t\"__type\" : \"bool\"true\n\t\t},\"TimelineWatched_Timeline_Kanae_Start\":{\n\t\t\t\"__type\" : \"bool\"true\n\t\t},\"Player_RunTimeData\":{\n\t\t\t\"__type\" : \"PlayerRunTimeData,Inari.Runtime\",\n\t\t\t\"CheckPointInfo\" : {\n\t\t\t\t\"Item1\" : {\n\t\t\t\t\t\"x\" : 0,\n\t\t\t\t\t\"y\" : 0,\n\t\t\t\t\t\"z\" : 0\n\t\t\t\t},\n\t\t\t\t\"Item2\" : false\n\t\t\t},\n\t\t\t\"SceneIndex\" : 0,\n\t\t\t\"CurrentTrigger\" : null,\n\t\t\t\"BeforeTrigger\" : null,\n\t\t\t\"money\" : 0,\n\t\t\t\"Stamina\" : 90,\n\t\t\t\"clutchCharges\" : 0\n\t\t},\"TimelineWatched_TIMELINE_CUTSCENE_CrimsonGarden_Tutorial_toEnd\":{\n\t\t\t\"__type\" : \"bool\"true\n\t\t},\"48f0391a-0858-47f1-9c05-e42899035e9f_IsPlayed\":{\n\t\t\t\"__type\" : \"bool\"true\n\t\t}\n\t}\n\t}\n}\n";
+
+let workingText = null;
+let fileName = "GameSaveData0";
+let loadedSize = null;
+
+const $ = (id) => document.getElementById(id);
+function strToBytes(s) { return new TextEncoder().encode(s); }
+function bytesToStr(u8) { return new TextDecoder().decode(u8); }
+function downloadName() { return fileName.startsWith("GameSaveData") ? fileName : "GameSaveData0"; }
+function renderFileTag() {
+  $("fileTag").textContent = loadedSize === null ? t("notLoaded") : fileName + " · " + loadedSize + " " + t("plainBytes");
+}
+
+async function deriveKey(password, iv) {
+  const keyMaterial = await crypto.subtle.importKey("raw", strToBytes(password), "PBKDF2", false, ["deriveBits", "deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: iv, iterations: PBKDF2_ITERATIONS, hash: "SHA-1" },
+    keyMaterial, { name: "AES-CBC", length: 128 }, false, ["encrypt", "decrypt"]);
+}
+async function decryptEs3(buf) {
+  const data = new Uint8Array(buf);
+  if (data.length < 32) throw new Error(t("tooSmall"));
+  const iv = data.slice(0, 16);
+  const key = await deriveKey(PASSWORD, iv);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-CBC", iv }, key, data.slice(16)));
+}
+async function encryptEs3(plainU8) {
+  const iv = crypto.getRandomValues(new Uint8Array(16));
+  const key = await deriveKey(PASSWORD, iv);
+  const cipherBuf = await crypto.subtle.encrypt({ name: "AES-CBC", iv }, key, plainU8);
+  const out = new Uint8Array(16 + cipherBuf.byteLength);
+  out.set(iv, 0); out.set(new Uint8Array(cipherBuf), 16);
+  return out;
+}
+
+/* ---------------- ES3 text helpers ---------------- */
+function readNumberField(text, name) {
+  const m = text.match(new RegExp(`"${name}"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)`));
+  return m ? Number(m[1]) : null;
+}
+function readStringField(text, name) {
+  const m = text.match(new RegExp(`"${name}"\\s*:\\s*"([^"]*)"`));
+  return m ? m[1] : null;
+}
+function writeNumberField(text, name, value) {
+  const re = new RegExp(`("${name}"\\s*:\\s*)(-?\\d+(?:\\.\\d+)?)`);
+  return re.test(text) ? text.replace(re, `$1${value}`) : text;
+}
+function writeStringField(text, name, value) {
+  const re = new RegExp(`("${name}"\\s*:\\s*")[^"]*(")`);
+  if (!re.test(text)) return text;
+  const v = String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  return text.replace(re, (m, a, b) => a + v + b);
+}
+function readSkills(text) {
+  const m = text.match(/"PlayerSkills"\s*:\s*\{([^}]*)\}/);
+  const skills = {};
+  if (!m) return skills;
+  for (const part of m[1].split(",")) {
+    const kv = part.match(/(\d+)\s*:\s*(true|false)/i);
+    if (kv) skills[kv[1]] = kv[2].toLowerCase() === "true";
+  }
+  return skills;
+}
+function writeSkills(text, skills) {
+  const parts = [];
+  for (let i = 1; i <= 11; i++) parts.push(`${i}:${skills[String(i)] ? "true" : "false"}`);
+  return text.replace(/("PlayerSkills"\s*:\s*\{)[^}]*(\})/, (m, a, b) => `${a}${parts.join(",")}\n\t\t\t${b}`);
+}
+function clearReportStamps(text) {
+  return text.replace(/("ReportStamps"\s*:\s*)\{[^}]*\}/, (m, a) => a + "{\n\t\t\t}");
+}
+
+const NUM_FIELDS = ["Money", "PlayTime", "ClockBaseSeconds", "ClockCommittedSeconds", "PlayerDeadCount", "difficulty"];
+const STR_FIELDS = ["AreaId", "SaveTriggerName", "DataFileTime"];
+
+function fillFormFromText(text) {
+  for (const f of NUM_FIELDS) { const v = readNumberField(text, f); if (v !== null) $(f).value = v; }
+  for (const f of STR_FIELDS) { const v = readStringField(text, f); if (v !== null) $(f).value = v; }
+  const skills = readSkills(text);
+  const box = $("skills");
+  box.innerHTML = "";
+  for (let i = 1; i <= 11; i++) {
+    const label = document.createElement("label");
+    label.className = "skill";
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.dataset.skill = String(i); cb.checked = !!skills[String(i)];
+    label.appendChild(cb);
+    label.appendChild(document.createTextNode(SKILL_ENUM[i] + " (" + i + ")"));
+    box.appendChild(label);
+  }
+  $("rawJson").value = text;
+}
+function applyFormToText(text) {
+  let t2 = text;
+  for (const f of NUM_FIELDS) { const el = $(f); if (el && el.value !== "") t2 = writeNumberField(t2, f, el.value); }
+  for (const f of STR_FIELDS) { const el = $(f); if (el) t2 = writeStringField(t2, f, el.value); }
+  const skills = {};
+  document.querySelectorAll("#skills input[type=checkbox]").forEach((cb) => { skills[cb.dataset.skill] = cb.checked; });
+  return writeSkills(t2, skills);
+}
+
+/* ---------------- zones ---------------- */
+function renderZones() {
+  const box = $("zones");
+  box.innerHTML = "";
+  ZONES.forEach((z) => {
+    const row = document.createElement("div");
+    row.className = "zonerow";
+    for (const k of ["name", "scene", "area"]) {
+      const inp = document.createElement("input");
+      inp.type = "text"; inp.value = z[k];
+      inp.addEventListener("input", () => { z[k] = inp.value.trim(); });
+      row.appendChild(inp);
+    }
+    box.appendChild(row);
+  });
+  applyLang();
+}
+function setArrayField(text, name, items) {
+  const body = items.map((x) => JSON.stringify(x)).join(",");
+  return text.replace(new RegExp(`("${name}"\\s*:\\s*\\[)[^\\]]*(\\])`),
+    (m, a, b) => `${a}\n\t\t\t\t${body}\n\t\t\t${b}`);
+}
+function activeZones() { return ZONES.filter((z) => z.name && z.scene); }
+function unlockZonesInText(text) {
+  let r = setArrayField(text, "EnteredZones", activeZones().map((z) => z.name));
+  return r.replace(/("LeftLastZone"\s*:\s*)(true|false)/, "$1true");
+}
+function buildSnapshot(i) {
+  const zs = activeZones(), z = zs[i];
+  let r = SNAPSHOT_TEMPLATE;
+  r = writeStringField(r, "CurrentSceneName", z.scene);
+  r = writeStringField(r, "BeforeSceneName", z.before || "");
+  if (z.area) r = writeStringField(r, "AreaId", z.area);
+  r = setArrayField(r, "EnteredZones", zs.slice(0, i + 1).map((x) => x.name));
+  const cur = applyFormToText(workingText);
+  r = writeSkills(r, readSkills(cur));
+  const d = readNumberField(cur, "difficulty");
+  if (d !== null) r = writeNumberField(r, "difficulty", d);
+  return r;
+}
+
+/* minimal ZIP (stored) */
+const CRC_TABLE = (() => { const tb = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tb[n] = c >>> 0; } return tb; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(files) {
+  const enc = new TextEncoder(); const parts = []; const central = []; let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name); const crc = crc32(f.data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, f.data.length, true); lh.setUint32(22, f.data.length, true); lh.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(lh.buffer), name, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, f.data.length, true); ch.setUint32(24, f.data.length, true);
+    ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), name);
+    offset += 30 + name.length + f.data.length;
+  }
+  let csize = 0; for (const c of central) csize += c.length;
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, csize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
+}
+function saveBlob(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------------- events ---------------- */
+async function handleFile(file) {
+  setStatus($("loadStatus"), () => t("decrypting"));
+  try {
+    const plain = await decryptEs3(await file.arrayBuffer());
+    const text = bytesToStr(plain);
+    if (!text.includes("OutGameData")) throw new Error(t("notInari"));
+    workingText = text;
+    fileName = file.name || "GameSaveData0";
+    loadedSize = plain.length;
+    fillFormFromText(workingText);
+    ["editor", "skillsCard", "rawCard", "saveCard", "zonesCard"].forEach((id) => { $(id).style.display = ""; });
+    renderZones();
+    setStatus($("loadStatus"), () => t("decryptOk"), "ok");
+  } catch (e) {
+    console.error(e);
+    const msg = e.message || String(e);
+    setStatus($("loadStatus"), () => t("failed") + msg, "err");
+  }
+}
+$("fileInput").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; if (f) handleFile(f); });
+const drop = $("drop");
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("drag"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("drag"));
+drop.addEventListener("drop", (e) => {
+  e.preventDefault(); drop.classList.remove("drag");
+  const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) handleFile(f);
+});
+
+$("btnCopyPath").addEventListener("click", async () => {
+  const txt = $("savePath").textContent;
+  try { await navigator.clipboard.writeText(txt); } catch (e) {
+    const r = document.createRange(); r.selectNodeContents($("savePath"));
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand("copy");
+  }
+  const b = $("btnCopyPath"); b.textContent = t("copied");
+  setTimeout(() => { b.textContent = t("copy"); }, 1500);
+});
+
+$("btnZeroClock").addEventListener("click", () => {
+  $("ClockBaseSeconds").value = 0; $("ClockCommittedSeconds").value = 0; $("PlayTime").value = 0;
+});
+$("btnMoney999").addEventListener("click", () => { $("Money").value = 99999; });
+$("btnUnlockSkills").addEventListener("click", () => {
+  document.querySelectorAll("#skills input[type=checkbox]").forEach((cb) => { cb.checked = true; });
+});
+$("btnApplyRaw").addEventListener("click", () => {
+  workingText = $("rawJson").value;
+  fillFormFromText(workingText);
+  setStatus($("saveStatus"), () => t("appliedRaw"), "ok");
+});
+
+$("btnUnlockZones").addEventListener("click", () => {
+  const n = activeZones().length;
+  if (!n) return setStatus($("zoneStatus"), () => t("noZones"), "err");
+  workingText = unlockZonesInText(applyFormToText(workingText));
+  $("rawJson").value = workingText;
+  setStatus($("zoneStatus"), () => t("zonesDone", { n }), "ok");
+});
+$("btnZipSnapshots").addEventListener("click", async () => {
+  const zs = activeZones();
+  if (!zs.length) return setStatus($("zoneStatus"), () => t("noZones"), "err");
+  const prefix = downloadName();
+  try {
+    const files = [];
+    for (let i = 0; i < zs.length; i++) {
+      files.push({ name: prefix + "_Zone_" + zs[i].name, data: await encryptEs3(strToBytes(buildSnapshot(i))) });
+    }
+    saveBlob(makeZip(files), "inari_zone_snapshots.zip");
+    setStatus($("zoneStatus"), () => t("snapsDone", { n: files.length }), "ok");
+  } catch (e) {
+    const msg = e.message || String(e);
+    setStatus($("zoneStatus"), () => t("failed") + msg, "err");
+  }
+});
+
+$("btnDownload").addEventListener("click", async () => {
+  try {
+    let text = applyFormToText(workingText);
+    if (Number($("ClockBaseSeconds").value) === 0) text = clearReportStamps(text);
+    workingText = text;
+    $("rawJson").value = text;
+    saveBlob(new Blob([await encryptEs3(strToBytes(text))], { type: "application/octet-stream" }), downloadName());
+    setStatus($("saveStatus"), () => t("savedOk"), "ok");
+  } catch (e) {
+    console.error(e);
+    const msg = e.message || String(e);
+    setStatus($("saveStatus"), () => t("encFail") + msg, "err");
+  }
+});
+$("btnDownloadJson").addEventListener("click", () => {
+  workingText = applyFormToText(workingText);
+  $("rawJson").value = workingText;
+  saveBlob(new Blob([workingText], { type: "application/json" }), downloadName() + ".json");
+});
+
+/* ---------------- init ---------------- */
+(function init() {
+  const sel = $("langSel");
+  for (const [code, name] of Object.entries(LANGS)) {
+    const o = document.createElement("option"); o.value = code; o.textContent = name; sel.appendChild(o);
+  }
+  sel.addEventListener("change", () => setLang(sel.value));
+  let saved = null;
+  try { saved = localStorage.getItem("inari-editor-lang"); } catch (e) {}
+  setLang(saved && I18N[saved] ? saved : "en");   // default: English
+})();
+</script>
+</body>
+</html>
